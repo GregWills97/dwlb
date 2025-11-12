@@ -11,6 +11,7 @@ config.h:
 
 clean:
 	$(RM) $(BINS) $(addsuffix .o,$(BINS))
+	$(RM) *-protocol.*
 
 install: all
 	install -D -t $(PREFIX)/bin $(BINS)
