@@ -154,7 +154,7 @@ typedef struct {
 	uint32_t width, height;
 	uint32_t textpadding;
 	uint32_t stride, bufsize;
-	
+
 	uint32_t mtags, ctags, urg, sel;
 	char *layout, *window_title;
 	uint32_t layout_idx, last_layout_idx;
@@ -439,15 +439,15 @@ draw_frame(Bar *bar)
 							});
 			}
 		}
-		
+
 		x = draw_text(tags[i], x, y, foreground, foreground_mask, background, fg_color, bg_color,
 			      bar->width, bar->height, bar->textpadding, NULL, 0);
 	}
-	
+
 	x = draw_text(bar->layout, x, y, foreground, foreground_mask, background,
 		      &inactive_fg_color, &inactive_bg_color, bar->width,
 		      bar->height, bar->textpadding, NULL, 0);
-	
+
 	uint32_t status_width = TEXT_WIDTH(bar->status.text, bar->width - x, bar->textpadding);
 	draw_text(bar->status.text, bar->width - status_width, y, foreground, foreground_mask,
 		  background, &inactive_fg_color, &inactive_bg_color,
@@ -468,7 +468,7 @@ draw_frame(Bar *bar)
 					.y1 = 0, .y2 = bar->height
 				});
 	x = nx;
-	
+
 	x = draw_text(custom_title ? bar->title.text : bar->window_title,
 		      x, y, foreground, foreground_mask, background,
 		      (bar->sel && active_color_title) ? &active_fg_color : &inactive_fg_color,
@@ -653,7 +653,7 @@ pointer_motion(void *data, struct wl_pointer *pointer, uint32_t time,
 	       wl_fixed_t surface_x, wl_fixed_t surface_y)
 {
 	Seat *seat = (Seat *)data;
-	
+
 	seat->pointer_x = wl_fixed_to_int(surface_x);
 	seat->pointer_y = wl_fixed_to_int(surface_y);
 }
@@ -719,7 +719,7 @@ pointer_frame(void *data, struct wl_pointer *pointer)
 		} else {
 			/* Clicked on status */
 			for (i = 0; i < seat->bar->status.buttons_l; i++) {
-			
+
 				if (seat->pointer_button == seat->bar->status.buttons[i].btn
 				    && seat->pointer_x >= status_x + seat->bar->textpadding + seat->bar->status.buttons[i].x1 / buffer_scale
 				    && seat->pointer_x < status_x + seat->bar->textpadding + seat->bar->status.buttons[i].x2 / buffer_scale) {
@@ -729,7 +729,6 @@ pointer_frame(void *data, struct wl_pointer *pointer)
 			}
 		}
 	}
-	
 	seat->pointer_button = 0;
 }
 
@@ -1019,7 +1018,7 @@ setup_bar(Bar *bar)
 			DIE("Could not create dwl_wm_output");
 		zdwl_ipc_output_v2_add_listener(bar->dwl_wm_output, &dwl_wm_output_listener, bar);
 	}
-	
+
 	if (!bar->hidden)
 		show_bar(bar);
 }
@@ -1165,7 +1164,7 @@ read_stdin(void)
 
 	char *linebeg, *lineend;
 	char *wordbeg, *wordend;
-	
+
 	for (linebeg = stdinbuf;
 	     (lineend = memchr(linebeg, '\n', stdinbuf + len - linebeg));
 	     linebeg = lineend) {
@@ -1183,7 +1182,7 @@ read_stdin(void)
 		}
 		if (!bar)
 			continue;
-		
+
 		ADVANCE_IF_LAST_CONT();
 
 		uint32_t val;
@@ -1301,7 +1300,7 @@ parse_into_customtext(CustomText *ct, char *text)
 		Button *right_button = NULL;
 		Button *scrollup_button = NULL;
 		Button *scrolldown_button = NULL;
-	
+
 		for (char *p = text; *p && str_pos < sizeof(ct->text) - 1; p++) {
 			if (state == UTF8_ACCEPT && *p == '^') {
 				p++;
@@ -1311,7 +1310,7 @@ parse_into_customtext(CustomText *ct, char *text)
 						continue;
 					*arg++ = '\0';
 					*end = '\0';
-				
+
 					if (!strcmp(p, "bg")) {
 						Color *color;
 						ARRAY_APPEND(ct->colors, ct->colors_l, ct->colors_c, color);
@@ -1462,10 +1461,10 @@ read_socket(void)
 	wordend = (char *)&sockbuf;
 
 	ADVANCE_IF_LAST_RET();
-		
+
 	Bar *bar = NULL, *it;
 	bool all = false;
-		
+
 	if (!strcmp(wordbeg, "all")) {
 		all = true;
 	} else if (!strcmp(wordbeg, "selected")) {
@@ -1483,10 +1482,10 @@ read_socket(void)
 			}
 		}
 	}
-		
+
 	if (!all && !bar)
 		return;
-	
+
 	ADVANCE();
 
 	if (!strcmp(wordbeg, "status")) {
@@ -1561,7 +1560,7 @@ read_socket(void)
 			wl_list_for_each(bar, &bar_list, link)
 				if (bar->bottom)
 					set_top(bar);
-						
+
 		} else {
 			if (bar->bottom)
 				set_top(bar);
@@ -1571,7 +1570,7 @@ read_socket(void)
 			wl_list_for_each(bar, &bar_list, link)
 				if (!bar->bottom)
 					set_bottom(bar);
-						
+
 		} else {
 			if (!bar->bottom)
 				set_bottom(bar);
@@ -1613,7 +1612,7 @@ event_loop(void)
 			else
 				EDIE("select");
 		}
-		
+
 		if (FD_ISSET(wl_fd, &rfds))
 			if (wl_display_dispatch(display) == -1)
 				break;
@@ -1621,7 +1620,7 @@ event_loop(void)
 			read_socket();
 		if (!ipc && FD_ISSET(STDIN_FILENO, &rfds))
 			read_stdin();
-		
+
 		Bar *bar;
 		wl_list_for_each(bar, &bar_list, link) {
 			if (bar->redraw) {
@@ -1645,9 +1644,9 @@ client_send_command(struct sockaddr_un *sock_address, const char *output,
 		snprintf(sockbuf, sizeof sockbuf, "%s %s %s", output, cmd, data);
 	else
 		snprintf(sockbuf, sizeof sockbuf, "%s %s", output, cmd);
-	
+
 	size_t len = strlen(sockbuf);
-			
+
 	struct dirent *de;
 	bool newfd = true;
 
@@ -1888,7 +1887,7 @@ main(int argc, char **argv)
 
 	wl_list_init(&bar_list);
 	wl_list_init(&seat_list);
-	
+
 	struct wl_registry *registry = wl_display_get_registry(display);
 	wl_registry_add_listener(registry, &registry_listener, NULL);
 	wl_display_roundtrip(display);
@@ -1916,7 +1915,7 @@ main(int argc, char **argv)
 			if (!(tags[i] = strdup(tags_names[i])))
 				EDIE("strdup");
 	}
-	
+
 	/* Setup bars */
 	wl_list_for_each(bar, &bar_list, link)
 		setup_bar(bar);
@@ -1926,7 +1925,7 @@ main(int argc, char **argv)
 		/* Configure stdin */
 		if (fcntl(STDIN_FILENO, F_SETFL, O_NONBLOCK) == -1)
 			EDIE("fcntl");
-	
+
 		/* Allocate stdin buffer */
 		if (!(stdinbuf = malloc(1024)))
 			EDIE("malloc");
@@ -1961,7 +1960,7 @@ main(int argc, char **argv)
 	signal(SIGHUP, sig_handler);
 	signal(SIGTERM, sig_handler);
 	signal(SIGCHLD, SIG_IGN);
-	
+
 	/* Run */
 	run_display = true;
 	event_loop();
@@ -1969,7 +1968,7 @@ main(int argc, char **argv)
 	/* Clean everything up */
 	close(sock_fd);
 	unlink(socketpath);
-	
+
 	if (!ipc)
 		free(stdinbuf);
 
@@ -1988,15 +1987,15 @@ main(int argc, char **argv)
 		teardown_bar(bar);
 	wl_list_for_each_safe(seat, seat2, &seat_list, link)
 		teardown_seat(seat);
-	
+
 	zwlr_layer_shell_v1_destroy(layer_shell);
 	zxdg_output_manager_v1_destroy(output_manager);
 	if (ipc)
 		zdwl_ipc_manager_v2_destroy(dwl_wm);
-	
+
 	fcft_destroy(font);
 	fcft_fini();
-	
+
 	wl_shm_destroy(shm);
 	wl_compositor_destroy(compositor);
 	wl_registry_destroy(registry);
