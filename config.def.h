@@ -26,6 +26,7 @@ static bool active_color_title = true;
 static uint32_t buffer_scale = 1;
 // font
 static char *fontstr = "monospace:size=12";
+static char *emojifontstr = "JoyPixels:size=12";
 // tag names
 static char *tags_names[] = { "1", "2", "3", "4", "5", "6", "7", "8", "9" };
 

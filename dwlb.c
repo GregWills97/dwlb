@@ -15,7 +15,9 @@
 #include <sys/select.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/types.h>
 #include <sys/un.h>
+#include <sys/wait.h>
 #include <unistd.h>
 #include <wayland-client.h>
 #include <wayland-cursor.h>
@@ -115,7 +117,7 @@
 	"	-v				get version information\n" \
 	"	-h				view this help text\n"
 
-#define TEXT_MAX 2048
+#define TEXT_MAX 8192
 
 enum { WheelUp, WheelDown };
 
@@ -130,6 +132,7 @@ typedef struct {
 	uint32_t x1;
 	uint32_t x2;
 	char command[128];
+	unsigned int signal;
 } Button;
 
 typedef struct {
@@ -277,7 +280,6 @@ draw_text(char *text,
 		cur_bg_color = bg_color;
 
 	uint32_t color_ind = 0, codepoint, state = UTF8_ACCEPT, last_cp = 0;
-	printf("text: %s\n", text);
 	for (char *p = text; *p; p++) {
 		/* Check for new colors */
 		if (state == UTF8_ACCEPT && colors && (draw_fg || draw_bg)) {
@@ -588,13 +590,56 @@ static const struct zxdg_output_v1_listener output_listener = {
 	.description = output_description
 };
 
-static void
-shell_command(char *command)
+static pid_t find_someblocks_pid()
 {
-	if (fork() == 0) {
+	DIR *dir = opendir("/proc");
+	struct dirent *entry;
+	char path[256];
+	char comm[256];
+
+	if (!dir)
+		return -1;
+
+	while ((entry = readdir(dir)) != NULL) {
+		// Skip directories that are not numeric PIDs
+		if (!isdigit((unsigned char)entry->d_name[0])) {
+			continue;
+		}
+
+		snprintf(path, sizeof(path), "/proc/%s/comm", entry->d_name);
+		FILE *fp = fopen(path, "r");
+		if (fp) {
+			if (fgets(comm, sizeof(comm), fp) != NULL) {
+				// Strip the trailing newline character
+				comm[strcspn(comm, "\n")] = '\0';
+				if (strncmp(comm, "someblocks", sizeof(comm)) == 0) {
+					fclose(fp);
+					closedir(dir);
+					return (pid_t)strtol(entry->d_name, NULL, 10);
+				}
+			}
+			fclose(fp);
+		}
+	}
+
+	closedir(dir);
+	return -1; // Process not found
+}
+
+static void
+shell_command(char *command, unsigned int signal)
+{
+	pid_t pid = fork();
+	pid_t someblocks_pid = find_someblocks_pid();
+
+	if (pid == 0) {
 		setsid();
 		execl("/bin/sh", "sh", "-c", command, NULL);
 		exit(EXIT_SUCCESS);
+	} else if (pid > 0) {
+		int status;
+		waitpid(pid, &status, 0);
+		kill(someblocks_pid, SIGRTMIN + signal);
 	}
 }
 
@@ -712,7 +757,7 @@ pointer_frame(void *data, struct wl_pointer *pointer)
 					if (seat->pointer_button == seat->bar->title.buttons[i].btn
 					    && seat->pointer_x >= x + seat->bar->title.buttons[i].x1
 					    && seat->pointer_x < x + seat->bar->title.buttons[i].x2) {
-						shell_command(seat->bar->title.buttons[i].command);
+						shell_command(seat->bar->title.buttons[i].command, 0);
 						break;
 					}
 				}
@@ -724,7 +769,7 @@ pointer_frame(void *data, struct wl_pointer *pointer)
 				if (seat->pointer_button == seat->bar->status.buttons[i].btn
 				    && seat->pointer_x >= status_x + seat->bar->textpadding + seat->bar->status.buttons[i].x1 / buffer_scale
 				    && seat->pointer_x < status_x + seat->bar->textpadding + seat->bar->status.buttons[i].x2 / buffer_scale) {
-					shell_command(seat->bar->status.buttons[i].command);
+					shell_command(seat->bar->status.buttons[i].command, seat->bar->status.buttons[i].signal);
 					break;
 				}
 			}
@@ -757,7 +802,7 @@ pointer_axis_discrete(void *data, struct wl_pointer *pointer,
 			if (btn == seat->bar->status.buttons[i].btn
 			    && seat->pointer_x >= status_x + seat->bar->textpadding + seat->bar->status.buttons[i].x1 / buffer_scale
 			    && seat->pointer_x < status_x + seat->bar->textpadding + seat->bar->status.buttons[i].x2 / buffer_scale) {
-				shell_command(seat->bar->status.buttons[i].command);
+				shell_command(seat->bar->status.buttons[i].command, seat->bar->status.buttons[i].signal);
 				break;
 			}
 		}
@@ -1301,6 +1346,7 @@ parse_into_customtext(CustomText *ct, char *text)
 		Button *right_button = NULL;
 		Button *scrollup_button = NULL;
 		Button *scrolldown_button = NULL;
+		unsigned int signal = 0;
 
 		for (char *p = text; *p && str_pos < sizeof(ct->text) - 1; p++) {
 			if (state == UTF8_ACCEPT && *p == '^') {
@@ -1330,6 +1376,11 @@ parse_into_customtext(CustomText *ct, char *text)
 							parse_color(arg, &color->color);
 						color->bg = false;
 						color->start = ct->text + str_pos;
+					} else if (!strcmp(p, "sig")) {
+						if (signal)
+							signal = 0;
+						else if (*arg)
+							signal = atoi(arg);
 					} else if (!strcmp(p, "lm")) {
 						if (left_button) {
 							left_button->x2 = x;
@@ -1339,6 +1390,8 @@ parse_into_customtext(CustomText *ct, char *text)
 							left_button->btn = BTN_LEFT;
 							snprintf(left_button->command, sizeof left_button->command, "%s", arg);
 							left_button->x1 = x;
+							if (signal)
+								left_button->signal = signal;
 						}
 					} else if (!strcmp(p, "mm")) {
 						if (middle_button) {
@@ -1349,6 +1402,8 @@ parse_into_customtext(CustomText *ct, char *text)
 							middle_button->btn = BTN_MIDDLE;
 							snprintf(middle_button->command, sizeof middle_button->command, "%s", arg);
 							middle_button->x1 = x;
+							if (signal)
+								middle_button->signal = signal;
 						}
 					} else if (!strcmp(p, "rm")) {
 						if (right_button) {
@@ -1359,6 +1414,8 @@ parse_into_customtext(CustomText *ct, char *text)
 							right_button->btn = BTN_RIGHT;
 							snprintf(right_button->command, sizeof right_button->command, "%s", arg);
 							right_button->x1 = x;
+							if (signal)
+								right_button->signal = signal;
 						}
 					} else if (!strcmp(p, "us")) {
 						if (scrollup_button) {
@@ -1369,6 +1426,8 @@ parse_into_customtext(CustomText *ct, char *text)
 							scrollup_button->btn = WheelUp;
 							snprintf(scrollup_button->command, sizeof scrollup_button->command, "%s", arg);
 							scrollup_button->x1 = x;
+							if (signal)
+								scrollup_button->signal = signal;
 						}
 					} else if (!strcmp(p, "ds")) {
 						if (scrolldown_button) {
@@ -1379,6 +1438,8 @@ parse_into_customtext(CustomText *ct, char *text)
 							scrolldown_button->btn = WheelDown;
 							snprintf(scrolldown_button->command, sizeof scrolldown_button->command, "%s", arg);
 							scrolldown_button->x1 = x;
+							if (signal)
+								scrolldown_button->signal = signal;
 						}
 					}
 
@@ -1407,6 +1468,8 @@ parse_into_customtext(CustomText *ct, char *text)
 			x += kern + glyph->advance.x;
 		}
 
+		if (signal)
+			signal = 0;
 		if (left_button)
 			left_button->x2 = x;
 		if (middle_button)
@@ -1902,7 +1965,7 @@ main(int argc, char **argv)
 	unsigned int dpi = 96 * buffer_scale;
 	char buf[10];
 	snprintf(buf, sizeof buf, "dpi=%u", dpi);
-	if (!(font = fcft_from_name(1, (const char *[]) {fontstr}, buf)))
+	if (!(font = fcft_from_name(1, (const char *[]) {fontstr,emojifontstr}, buf)))
 		DIE("Could not load font");
 	textpadding = font->height / 2;
 	height = font->height / buffer_scale + vertical_padding * 2;

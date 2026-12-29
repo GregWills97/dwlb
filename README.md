@@ -39,15 +39,16 @@ Command options send instructions to existing instances of dwlb. All commands ta
 ### Status Text
 The `-status` and `-title` commands are used to write status text. The text may contain in-line commands in the following format: `^cmd(argument)`.
 
-| In-Line Command     | Description                                                                 |
-|---------------------|-----------------------------------------------------------------------------|
-| `^fg(HEXCOLOR)`     | Sets foreground color to `HEXCOLOR`.                                        |
-| `^bg(HEXCOLOR)`     | Sets background color to `HEXCOLOR`.                                        |
-| `^lm(SHELLCOMMAND)` | Begins or terminates left mouse button region with action `SHELLCOMMAND`.   |
-| `^mm(SHELLCOMMAND)` | Begins or terminates middle mouse button region with action `SHELLCOMMAND`. |
-| `^rm(SHELLCOMMAND)` | Begins or terminates right mouse button region with action `SHELLCOMMAND`.  |
-| `^us(SHELLCOMMAND)` | Begins or terminates mouse scroll up region with action `SHELLCOMMAND`.     |
-| `^ds(SHELLCOMMAND)` | Begins or terminates mouse scroll down region with action `SHELLCOMMAND`.   |
+| In-Line Command     | Description                                                                         |
+|---------------------|-------------------------------------------------------------------------------------|
+| `^fg(HEXCOLOR)`     | Sets foreground color to `HEXCOLOR`.                                                |
+| `^bg(HEXCOLOR)`     | Sets background color to `HEXCOLOR`.                                                |
+| `^sig(HEXCOLOR)`    | Begins or terminates region where button commands will send a signal to someblocks. |
+| `^lm(SHELLCOMMAND)` | Begins or terminates left mouse button region with action `SHELLCOMMAND`.           |
+| `^mm(SHELLCOMMAND)` | Begins or terminates middle mouse button region with action `SHELLCOMMAND`.         |
+| `^rm(SHELLCOMMAND)` | Begins or terminates right mouse button region with action `SHELLCOMMAND`.          |
+| `^us(SHELLCOMMAND)` | Begins or terminates mouse scroll up region with action `SHELLCOMMAND`.             |
+| `^ds(SHELLCOMMAND)` | Begins or terminates mouse scroll down region with action `SHELLCOMMAND`.           |
 
 In this example, clicking the text highlighted in red will spawn the [foot](https://codeberg.org/dnkl/foot) terminal.
 ```bash
